@@ -4860,7 +4860,7 @@ function bmOpen(no){
 }
 /* 정적 routes.json에 없는 노선 → TAGO에서 정류장·방향을 즉석 조회 (111·732 등) */
 const BM_API = 'https://seosan-bus.aitalk-private.workers.dev/'
-const BM_CITY = "22";   /* 국토부 TAGO · 대전광역시 */;
+const BM_CITY = "25";   /* 국토부 TAGO · 대전광역시 (22=대구 오기 수정 2026-12-14) */;
 function bmTago(p){
   return fetch(BM_API + '?path=' + (/[?&]cityCode=/.test(p) ? p : (p + '&cityCode=' + BM_CITY)) + '&_=' + Date.now(), { cache: 'no-store' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
