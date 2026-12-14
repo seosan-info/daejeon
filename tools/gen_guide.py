@@ -197,9 +197,25 @@ def _extract_array(src: str, varname: str):
     return None
 
 
+def _load_split_data(repo: Path) -> dict:
+    """index.html 인라인 DATA 를 data/*.json 으로 나눈 사이트(2026-12-14 경량화)용."""
+    d = repo / "data"
+    if not d.is_dir():
+        raise ValueError("index.html 에 const DATA 가 없고 data/ 폴더도 없습니다")
+    data: dict = {}
+    for f in sorted(d.glob("*.json")):
+        part = json.loads(f.read_text(encoding="utf-8"))
+        if isinstance(part, dict):
+            data.update(part)
+    if not data:
+        raise ValueError("data/*.json 이 비어 있습니다")
+    return data
+
+
 def load_data(repo: Path) -> dict:
     src = (repo / "index.html").read_text(encoding="utf-8")
-    data = _extract_object(src)
+    # 인라인 DATA 가 없으면 data/*.json 에서 읽는다(2MB 이하 경량화 사이트).
+    data = _extract_object(src) if "const DATA" in src else _load_split_data(repo)
     # 병의원 데이터가 별도 파일로 분리된 사이트(iksan, jeongeup 등) 병합
     for m in re.finditer(r'<script src="([^"]*data-[^"]+\.js)"', src):
         f = repo / m.group(1)
