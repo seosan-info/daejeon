@@ -1075,7 +1075,7 @@ def build_places_page(site: Site, tabs: list, key: str, part: int = 1, parts: in
     if not items:
         body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
     dong_pre = "../dong/" if part == 1 else "../../dong/"   # 2·3부는 한 칸 더 깊다
-    body.append(dong_chips(site, items, dong_pre))
+    body.append(dong_chips(site, items, dong_pre, total=len(site.dongs) if parts > 1 else None))
     pager = pager_html(part, parts)
     if pager:
         body.append(pager)
@@ -1383,8 +1383,11 @@ def build_deal_page(site: Site, tabs: list):
 
 
 # ── 동·읍·면 페이지
-def dong_chips(site: Site, items, prefix: str, label="동네별로 보기", limit=24) -> str:
-    """항목들을 동·읍·면별로 묶어 그 페이지로 가는 칩 목록을 만든다."""
+def dong_chips(site: Site, items, prefix: str, label="동네별로 보기", limit=24, total=None) -> str:
+    """항목들을 동·읍·면별로 묶어 그 페이지로 가는 칩 목록을 만든다.
+
+    total: 부로 나뉜 페이지에서 '전체 N곳'에 사이트 전체 동네 수를 적을 때 넘긴다.
+    """
     cnt = Counter()
     for it in items:
         nm = site.dong_of.get(id(it))
@@ -1396,7 +1399,7 @@ def dong_chips(site: Site, items, prefix: str, label="동네별로 보기", limi
     for nm, n in cnt.most_common(limit):
         li.append(f'<li><a href="{esc(prefix + site.dongs[nm]["slug"] + "/")}">{esc(nm)} {fmt(n)}</a></li>')
     if len(cnt) > limit:
-        li.append(f'<li><a href="{esc(prefix)}">동·읍·면 전체 {fmt(len(cnt))}곳</a></li>')
+        li.append(f'<li><a href="{esc(prefix)}">동·읍·면 전체 {fmt(total or len(cnt))}곳</a></li>')
     return f'<nav class="toc"><b>{esc(label)}</b><ul>{"".join(li)}</ul></nav>'
 
 
