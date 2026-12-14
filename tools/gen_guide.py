@@ -1074,7 +1074,8 @@ def build_places_page(site: Site, tabs: list, key: str, part: int = 1, parts: in
     body = []
     if not items:
         body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
-    body.append(dong_chips(site, items, "../dong/"))
+    dong_pre = "../dong/" if part == 1 else "../../dong/"   # 2·3부는 한 칸 더 깊다
+    body.append(dong_chips(site, items, dong_pre))
     pager = pager_html(part, parts)
     if pager:
         body.append(pager)
@@ -1088,7 +1089,7 @@ def build_places_page(site: Site, tabs: list, key: str, part: int = 1, parts: in
                 body.append(f'<h3>{esc(gname)} <span class="n">{fmt(len(arr))}곳</span></h3>')
             body.append('<ul class="list">')
             for p in arr:
-                body.append(place_li_dong(site, p))
+                body.append(place_li_dong(site, p, dong_pre))
             body.append("</ul>")
     if pager:
         body.append(pager)
