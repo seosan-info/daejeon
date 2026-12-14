@@ -1600,6 +1600,17 @@ footer .fupd{margin:0 0 7px;font-size:11.3px;line-height:1.5;color:var(--muted2)
     </div>
   </div>
 </header>
+<div class="wrap xmasrow">
+  <a class="xmasbar" id="xmasbar" href="./special.html" aria-label="크리스마스·연휴 특집 — 아이랑 실내 나들이와 문 여는 병원·약국 보기">
+    <span class="xb-ico" aria-hidden="true">🎄</span>
+    <span class="xb-tx">
+      <b>크리스마스·연말연시, 아이랑 실내 나들이</b>
+      <i>연휴 문 여는 병원·약국까지 한 번에</i>
+    </span>
+    <span class="xb-go">보기 <span aria-hidden="true">→</span></span>
+  </a>
+</div>
+
 
 <div class="toolbar">
   <div class="wrap">
@@ -6145,6 +6156,60 @@ main{padding-top:9px;padding-bottom:30px}
       } catch (e) {}
     }
   });
+})();
+</script>
+
+<style id="xmasbar-css">
+/* ── 크리스마스·연말연시 띠배너 (2026-12-14, 합동 비서실 공통) ─────── */
+.xmasrow{padding:12px 0 0}
+.xmasrow[hidden]{display:none}
+.xmasbar{position:relative;display:flex;align-items:center;gap:10px;overflow:hidden;text-decoration:none;
+  padding:10px 12px;border-radius:13px;border:1px solid #d6e6dc;color:var(--ink,#16211c);
+  background:linear-gradient(120deg,#eef6f0 0%,#f7f3e6 55%,#fdeee6 100%);box-shadow:0 1px 2px rgba(22,33,28,.05)}
+.xmasbar::after{content:"";position:absolute;top:0;left:-45%;width:40%;height:100%;
+  background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.72) 50%,rgba(255,255,255,0));
+  transform:skewX(-14deg);animation:xbShine 4.2s ease-in-out infinite;pointer-events:none}
+@keyframes xbShine{0%{left:-45%}55%{left:115%}100%{left:115%}}
+.xmasbar .xb-ico{flex:0 0 auto;font-size:19px;line-height:1}
+.xmasbar .xb-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.xmasbar .xb-tx b{display:block;font-size:13.4px;font-weight:800;letter-spacing:-.03em;line-height:1.32;
+  color:#155141;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xmasbar .xb-tx i{display:block;font-style:normal;font-size:11.6px;font-weight:600;color:#6b7566;
+  letter-spacing:-.02em;line-height:1.32;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xmasbar .xb-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 11px;
+  border-radius:999px;background:var(--green,#1f6b52);color:#fff;font-size:11.9px;font-weight:800;
+  letter-spacing:-.02em;white-space:nowrap}
+.xmasbar:active{transform:translateY(1px)}
+@media (max-width:400px){
+  .xmasbar{padding:9px 10px;gap:8px}
+  .xmasbar .xb-tx b{font-size:12.6px}
+  .xmasbar .xb-tx i{font-size:11px}
+  .xmasbar .xb-go{padding:0 9px;font-size:11.4px}
+}
+@media (prefers-reduced-motion:reduce){.xmasbar::after{animation:none;display:none}}
+</style>
+
+<script id="xmas-bar-js" data-xmas-bar="1">
+/* ── 크리스마스·연말연시 띠배너 노출 제어 (2026-12-14) ────────────────
+   · 12/24·12/25·12/31·1/1 에만 보이고, 그 밖의 날은 DOM 에서 뺀다.
+   · 미리 보려면 주소 뒤에 ?special=1 */
+(function(){
+  var bar = document.getElementById('xmasbar');
+  if (!bar) return;
+  var row = bar.parentNode;
+  var n = new Date(Date.now() + 9 * 3600e3);
+  var m = n.getUTCMonth() + 1, dd = n.getUTCDate();
+  var show = (m === 12 && (dd === 24 || dd === 25 || dd === 31)) || (m === 1 && dd === 1);
+  if (!/[?&]special=1(&|$)/.test(location.search || '')){
+    if (!show){ if (row && row.parentNode) row.parentNode.removeChild(row); return; }
+  }
+  if (m === 12 && dd === 25){
+    var b = bar.querySelector('.xb-tx b');
+    if (b) b.textContent = '메리 크리스마스, 아이랑 실내 나들이';
+  } else if (m === 12 && dd === 31 || (m === 1 && dd === 1)){
+    var b2 = bar.querySelector('.xb-tx b');
+    if (b2) b2.textContent = '연말연시, 아이랑 실내 나들이';
+  }
 })();
 </script>
 </body>
