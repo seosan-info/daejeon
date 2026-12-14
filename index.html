@@ -1750,7 +1750,10 @@ footer .fupd{margin:0 0 7px;font-size:11.3px;line-height:1.5;color:var(--muted2)
   </div>
 </div>
 
-<script src="data-clinic.js"></script>
+<script src="data-clinic-1.js"></script>
+<script src="data-clinic-2.js"></script>
+<script>/* 병의원·약국 2부를 1부 뒤에 합친다 — data-clinic.js 가 2MB를 넘어 둘로 나눴다(2026-12-14) */
+window.DAEJEON_CLINIC = (window.DAEJEON_CLINIC || []).concat(window.DAEJEON_CLINIC_2 || []);</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>/* ── 데이터 외부화 (2026-12-14 · Googlebot HTML 2MB 제한 대응) ─────────────
    index.html 안에 인라인으로 들어 있던 DATA 를 data/*.json 으로 나누고,
@@ -1767,7 +1770,13 @@ footer .fupd{margin:0 0 7px;font-size:11.3px;line-height:1.5;color:var(--muted2)
     var out = {};
     for (var i = 0; i < res.length; i++){
       for (var k in res[i]){
-        if (Object.prototype.hasOwnProperty.call(res[i], k)) out[k] = res[i][k];
+        if (!Object.prototype.hasOwnProperty.call(res[i], k)) continue;
+        /* places-2.json 처럼 한 목록을 나눠 담은 파일은 덮어쓰지 않고 이어 붙인다(2MB 대응, 2026-12-14) */
+        if (Object.prototype.hasOwnProperty.call(out, k) && Array.isArray(out[k]) && Array.isArray(res[i][k])){
+          out[k] = out[k].concat(res[i][k]);
+        } else {
+          out[k] = res[i][k];
+        }
       }
     }
     return out;
@@ -1803,7 +1812,7 @@ const B_NOTE_CITY = "국토교통부 TAGO(2026-12-12)에 등록된 대전광역�
 const B_SRC_CITY = "국토교통부 TAGO 버스운행정보(도시코드 25) · 대전광역시";
 let DATA;
 try {
-  DATA = await loadSiteData(['places.json', 'kids.json', 'events.json', 'deals.json', 'bus.json', 'meta.json']);
+  DATA = await loadSiteData(['places.json', 'places-2.json', 'kids.json', 'events.json', 'deals.json', 'bus.json', 'meta.json']);
 } catch (err) {
   try {
     var failbox = document.getElementById('list');
@@ -1812,7 +1821,7 @@ try {
   return;
 }
 
-/* 병의원·약국은 대전권 공통 구조에 맞춰 data-clinic.js 로 분리했다. 먼저 합쳐 화면에 쓴다. */
+/* 병의원·약국은 대전권 공통 구조에 맞춰 data-clinic-1·2.js 로 분리했다. 먼저 합쳐 화면에 쓴다. */
 if (window.DAEJEON_CLINIC && window.DAEJEON_CLINIC.length){
   DATA.places = DATA.places.concat(window.DAEJEON_CLINIC);
 }

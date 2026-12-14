@@ -40,6 +40,26 @@ def slug_id(i: int) -> str:
     return f"g{i}"
 
 
+_RE_HTTP = re.compile(r"^https?://", re.I)
+
+
+def web_url(v) -> str:
+    """값이 실제 웹 주소(http·https)일 때만 그 주소를 돌려준다.
+
+    출처 라벨·조사 메모·'null' 같은 값은 빈 문자열이 되어 <a href> 로 만들지 않는다.
+    (2026-12-14 — 라벨이 그대로 상대경로 href 가 되어 /guide/trip/ 안에서 404 가 났다.)
+    """
+    s = v.strip() if isinstance(v, str) else ""
+    return s if _RE_HTTP.match(s) else ""
+
+
+PAGE_MAX_ITEMS = 1500   # 이 수를 넘으면 목록을 /guide/{탭}/2/ 처럼 나눈다(HTML 2MB·1.6MB 대응)
+
+
+def page_parts(n: int, limit: int = PAGE_MAX_ITEMS) -> int:
+    return max(1, -(-n // limit))
+
+
 # ────────────────────────────────────────────────────────── 동·읍·면 추출
 # 주소(도로명)·지번에서 동·읍·면을 뽑아 /guide/dong/{slug}/ 페이지를 만든다.
 _RO_CHO = ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj",
@@ -197,16 +217,30 @@ def _extract_array(src: str, varname: str):
     return None
 
 
+def _data_file_key(f: Path):
+    """data/ 파일 순서 — places.json 이 places-2.json 보다 먼저 오게 한다(원래 목록 순서 유지)."""
+    m = re.match(r"(.+?)(?:-(\d+))?\.json$", f.name)
+    if not m:
+        return (f.name, 1)
+    return (m.group(1), int(m.group(2)) if m.group(2) else 1)
+
+
 def _load_split_data(repo: Path) -> dict:
     """index.html 인라인 DATA 를 data/*.json 으로 나눈 사이트(2026-12-14 경량화)용."""
     d = repo / "data"
     if not d.is_dir():
         raise ValueError("index.html 에 const DATA 가 없고 data/ 폴더도 없습니다")
     data: dict = {}
-    for f in sorted(d.glob("*.json")):
+    for f in sorted(d.glob("*.json"), key=_data_file_key):
         part = json.loads(f.read_text(encoding="utf-8"))
-        if isinstance(part, dict):
-            data.update(part)
+        if not isinstance(part, dict):
+            continue
+        for k, v in part.items():
+            # places-2.json 처럼 한 목록을 나눠 담은 파일은 덮어쓰지 않고 이어 붙인다(2026-12-14).
+            if isinstance(data.get(k), list) and isinstance(v, list):
+                data[k] = data[k] + v
+            else:
+                data[k] = v
     if not data:
         raise ValueError("data/*.json 이 비어 있습니다")
     return data
@@ -679,10 +713,11 @@ def place_li(p: dict, extra_price=None, dong_href=None, dong_name=None) -> str:
     if p.get("desc"):
         out.append(f'<p class="desc">{esc(p["desc"])}</p>')
     links = []
-    if p.get("naver"):
-        links.append(f'<a href="{esc(p["naver"])}" target="_blank" rel="nofollow noopener">네이버지도</a>')
-    if p.get("kakao"):
-        links.append(f'<a href="{esc(p["kakao"])}" target="_blank" rel="nofollow noopener">카카오맵</a>')
+    nv, kk = web_url(p.get("naver")), web_url(p.get("kakao"))
+    if nv:
+        links.append(f'<a href="{esc(nv)}" target="_blank" rel="nofollow noopener">네이버지도</a>')
+    if kk:
+        links.append(f'<a href="{esc(kk)}" target="_blank" rel="nofollow noopener">카카오맵</a>')
     if links:
         out.append('<p class="links">' + "".join(links) + "</p>")
     out.append("</li>")
@@ -760,7 +795,7 @@ def place_ld(p: dict, typ="LocalBusiness") -> dict:
     lat, lng = p.get("lat"), p.get("lng")
     if isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
         o["geo"] = {"@type": "GeoCoordinates", "latitude": lat, "longitude": lng}
-    link = p.get("naver") or p.get("kakao")
+    link = web_url(p.get("naver")) or web_url(p.get("kakao"))
     if link:
         o["url"] = link
     if p.get("hours"):
@@ -826,8 +861,8 @@ def event_ld(e: dict) -> dict:
     o["location"] = loc
     if e.get("desc"):
         o["description"] = e["desc"]
-    if e.get("link"):
-        o["url"] = e["link"]
+    if web_url(e.get("link")):
+        o["url"] = web_url(e["link"])
     return o
 
 
@@ -969,44 +1004,80 @@ TAB_INTRO = {
 }
 
 
-def build_places_page(site: Site, tabs: list, key: str):
-    path = f"guide/{key}/"
+def scoped_list(site: Site, key: str) -> list:
     if key == "hospital":
-        items = site.clinic + site.pharm
-        title = f"{site.label} 야간병원·휴일 문 여는 병원·소아과·약국 ({fmt(len(items))}곳) | {site.label} 생활정보"
+        return list(site.clinic) + list(site.pharm)
+    if key == "mart":
+        return list(site.mart)
+    return list(site.sports)
+
+
+def pager_html(part: int, parts: int, label="목록 나누어 보기") -> str:
+    """한 목록을 부로 나눠 실을 때의 이동 막대 — 현재 부는 링크로 만들지 않는다."""
+    if parts <= 1:
+        return ""
+    pre = "" if part == 1 else "../"
+    li = []
+    for i in range(1, parts + 1):
+        href = pre + ("" if i == 1 else f"{i}/")
+        if i == part:
+            li.append(f'<li><b aria-current="page">{i}부</b></li>')
+        else:
+            li.append(f'<li><a href="{esc(href)}">{i}부</a></li>')
+    return f'<nav class="toc"><b>{esc(label)}</b><ul>{"".join(li)}</ul></nav>'
+
+
+def build_places_page(site: Site, tabs: list, key: str, part: int = 1, parts: int = 1):
+    all_items = scoped_list(site, key)
+    total = len(all_items)
+    parts = max(1, int(parts))
+    part = min(max(1, int(part)), parts)
+    # 부수에 맞춰 고르게 나눈다(1,500건 기준으로 3,172건이면 3부).
+    limit = -(-total // parts) if total else 1
+    items = all_items[(part - 1) * limit: part * limit]
+    path = f"guide/{key}/" if part == 1 else f"guide/{key}/{part}/"
+    mark = f" · {part}/{parts}부" if parts > 1 else ""
+    if key == "hospital":
+        title = f"{site.label} 야간병원·휴일 문 여는 병원·소아과·약국 ({fmt(total)}곳){mark} | {site.label} 생활정보"
         desc = (
-            f"{site.label} 야간·휴일 문 여는 병원과 소아과·약국 총 {fmt(len(items))}곳(병원·의원 {fmt(len(site.clinic))}곳, 약국 {fmt(len(site.pharm))}곳)의 이름·주소·전화·진료시간을 정리했습니다. "
+            f"{site.label} 야간·휴일 문 여는 병원과 소아과·약국 총 {fmt(total)}곳(병원·의원 {fmt(len(site.clinic))}곳, 약국 {fmt(len(site.pharm))}곳)의 이름·주소·전화·진료시간을 정리했습니다. "
             f"내과·소아청소년과·정형외과·이비인후과 등 진료과별로 찾을 수 있습니다."
         )
-        h1 = f"{site.label} 병의원·약국 전체 목록 ({fmt(len(items))}곳)"
+        h1 = f"{site.label} 병의원·약국 전체 목록 ({fmt(total)}곳){mark}"
         lead = f"{site.label}에서 진료 가능한 병원·의원 {fmt(len(site.clinic))}곳과 약국 {fmt(len(site.pharm))}곳입니다. 진료과목과 동네, 진료시간을 함께 적었습니다."
+        clinic = [p for p in items if p.get("g") == "clinic"]
+        pharm = [p for p in items if p.get("g") == "pharm"]
         sections = []
-        if site.clinic:
-            sections.append(("clinic", f"병원·의원", len(site.clinic), by_sub(site.clinic)))
-        if site.pharm:
-            sections.append(("pharm", f"약국", len(site.pharm), by_sub(site.pharm)))
+        if clinic:
+            sections.append(("clinic", f"병원·의원", len(clinic), by_sub(clinic)))
+        if pharm:
+            sections.append(("pharm", f"약국", len(pharm), by_sub(pharm)))
         itemfn = lambda p: place_ld(p, "MedicalClinic" if p.get("g") == "clinic" else "Pharmacy")
     else:
-        items = site.mart if key == "mart" else site.sports
         kind_kr = "마트·편의점" if key == "mart" else "운동·체육 시설"
-        title = (f"{site.label} 대형마트 휴무일·동네 마트·편의점 ({fmt(len(items))}곳) | {site.label} 생활정보"
+        title = (f"{site.label} 대형마트 휴무일·동네 마트·편의점 ({fmt(total)}곳){mark} | {site.label} 생활정보"
                  if key == "mart" else
-                 f"{site.label} 헬스장·요가·수영·태권도·공공체육시설 ({fmt(len(items))}곳) | {site.label} 생활정보")
+                 f"{site.label} 헬스장·요가·수영·태권도·공공체육시설 ({fmt(total)}곳){mark} | {site.label} 생활정보")
         if key == "mart":
-            desc = (f"{site.label} 대형마트 휴무일·동네 마트·편의점·생활용품점 {fmt(len(items))}곳의 이름·주소·전화·영업시간을 정리했습니다. "
-                    f"편의점 {fmt(len([p for p in items if p.get('g')=='mart_cvs']))}곳, 대형마트 {fmt(len([p for p in items if p.get('g')=='mart_big']))}곳을 포함합니다.")
-            h1 = f"{site.label} 마트·편의점 전체 목록 ({fmt(len(items))}곳)"
-            lead = f"{site.label} 안 대형마트·동네마트·편의점·생활용품점 {fmt(len(items))}곳입니다. 영업시간과 전화번호를 함께 적었습니다."
+            desc = (f"{site.label} 대형마트 휴무일·동네 마트·편의점·생활용품점 {fmt(total)}곳의 이름·주소·전화·영업시간을 정리했습니다. "
+                    f"편의점 {fmt(len([p for p in all_items if p.get('g')=='mart_cvs']))}곳, 대형마트 {fmt(len([p for p in all_items if p.get('g')=='mart_big']))}곳을 포함합니다.")
+            h1 = f"{site.label} 마트·편의점 전체 목록 ({fmt(total)}곳){mark}"
+            lead = f"{site.label} 안 대형마트·동네마트·편의점·생활용품점 {fmt(total)}곳입니다. 영업시간과 전화번호를 함께 적었습니다."
         else:
-            desc = (f"{site.label} 헬스장·PT·요가·필라테스·골프·태권도·공공체육시설 {fmt(len(items))}곳의 이름·주소·전화·운영시간을 정리했습니다.")
-            h1 = f"{site.label} 운동·체육 시설 전체 목록 ({fmt(len(items))}곳)"
-            lead = f"{site.label}의 헬스·요가·골프·태권도·공공체육 시설 {fmt(len(items))}곳입니다. 수강·이용 전에 전화로 확인하세요."
+            desc = (f"{site.label} 헬스장·PT·요가·필라테스·골프·태권도·공공체육시설 {fmt(total)}곳의 이름·주소·전화·운영시간을 정리했습니다.")
+            h1 = f"{site.label} 운동·체육 시설 전체 목록 ({fmt(total)}곳){mark}"
+            lead = f"{site.label}의 헬스·요가·골프·태권도·공공체육 시설 {fmt(total)}곳입니다. 수강·이용 전에 전화로 확인하세요."
         sections = [(key, kind_kr, len(items), by_g(items))]
         itemfn = lambda p: place_ld(p, "HealthClub" if key == "sports" else "Store")
+    if parts > 1:
+        lead += f" 전체 {fmt(total)}곳을 {parts}부로 나눴고, 이 페이지는 {part}부({fmt(len(items))}곳)입니다."
     body = []
     if not items:
         body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
     body.append(dong_chips(site, items, "../dong/"))
+    pager = pager_html(part, parts)
+    if pager:
+        body.append(pager)
     facts = []
     for sid, sec_name, cnt, groups in sections:
         body.append(f'<h2>{esc(sec_name)} <span class="n">{fmt(cnt)}곳</span></h2>')
@@ -1019,6 +1090,8 @@ def build_places_page(site: Site, tabs: list, key: str):
             for p in arr:
                 body.append(place_li_dong(site, p))
             body.append("</ul>")
+    if pager:
+        body.append(pager)
     ld = itemlist_ld(h1, site.base + path, items, itemfn)
     main = "\n".join(body)
     return path, title, desc, h1, lead, main, ld
@@ -1082,12 +1155,16 @@ def build_trip_page(site: Site, tabs: list):
             if k.get("desc"):
                 out.append(f'<p class="desc">{esc(k["desc"])}</p>')
             links = []
-            if k.get("naver"):
-                links.append(f'<a href="{esc(k["naver"])}" target="_blank" rel="nofollow noopener">네이버지도</a>')
-            if k.get("kakao"):
-                links.append(f'<a href="{esc(k["kakao"])}" target="_blank" rel="nofollow noopener">카카오맵</a>')
+            nv, kk = web_url(k.get("naver")), web_url(k.get("kakao"))
+            if nv:
+                links.append(f'<a href="{esc(nv)}" target="_blank" rel="nofollow noopener">네이버지도</a>')
+            if kk:
+                links.append(f'<a href="{esc(kk)}" target="_blank" rel="nofollow noopener">카카오맵</a>')
             if k.get("src"):
-                s0 = k["src"][0] if isinstance(k["src"], list) and k["src"] else None
+                # 출처(src)는 http·https 주소일 때만 '공식 안내' 링크로 만든다.
+                # 라벨·조사 메모가 href 가 되면 그 자체가 상대경로가 되어 404 가 났다(2026-12-14).
+                srcs = k["src"] if isinstance(k["src"], list) else []
+                s0 = next((web_url(u) for u in srcs if web_url(u)), None)
                 if s0:
                     links.append(f'<a href="{esc(s0)}" target="_blank" rel="nofollow noopener">공식 안내</a>')
             if links:
@@ -1105,8 +1182,8 @@ def build_trip_page(site: Site, tabs: list):
             o["geo"] = {"@type": "GeoCoordinates", "latitude": k["lat"], "longitude": k["lng"]}
         if k.get("desc"):
             o["description"] = k["desc"]
-        if k.get("naver"):
-            o["url"] = k["naver"]
+        if web_url(k.get("naver")):
+            o["url"] = web_url(k["naver"])
         return o
     ld = itemlist_ld(h1, site.base + path, items, tld)
     return path, title, desc, h1, lead, "\n".join(body), ld
@@ -1282,10 +1359,11 @@ def build_deal_page(site: Site, tabs: list):
                         tel = re.sub(r"[^0-9]", "", str(s["tel"]))
                         rows.append(f'<p class="tel">☎ <a href="tel:{tel}">{esc(s["tel"])}</a></p>')
                     lk = []
-                    if s.get("naver"):
-                        lk.append(f'<a href="{esc(s["naver"])}" target="_blank" rel="nofollow noopener">네이버지도</a>')
-                    if s.get("kakao"):
-                        lk.append(f'<a href="{esc(s["kakao"])}" target="_blank" rel="nofollow noopener">카카오맵</a>')
+                    snv, skk = web_url(s.get("naver")), web_url(s.get("kakao"))
+                    if snv:
+                        lk.append(f'<a href="{esc(snv)}" target="_blank" rel="nofollow noopener">네이버지도</a>')
+                    if skk:
+                        lk.append(f'<a href="{esc(skk)}" target="_blank" rel="nofollow noopener">카카오맵</a>')
                     if lk:
                         rows.append('<p class="links">' + "".join(lk) + "</p>")
                     rows.append("</li>")
@@ -1636,7 +1714,7 @@ def _routes_sections(bus):
     if isinstance(ti, dict) and ti.get("name"):
         info = " · ".join([x for x in (ti.get("addr"), ti.get("tel"), ti.get("date")) if x])
         secs.append(("터미널 안내", "", f'<p class="desc">{esc(ti["name"])} — {esc(info)}</p>'
-                     + (f'<p class="links"><a href="{esc(ti["kakao"])}" target="_blank" rel="nofollow noopener">카카오맵</a></p>' if ti.get("kakao") else "")))
+                     + (f'<p class="links"><a href="{esc(web_url(ti["kakao"]))}" target="_blank" rel="nofollow noopener">카카오맵</a></p>' if web_url(ti.get("kakao")) else "")))
     tr = [x for x in (bus.get("TERM_ROUTES") or []) if isinstance(x, dict)]
     if tr:
         rows = []
@@ -2035,11 +2113,20 @@ def main():
     built = []
     built.append(build_guide_home(site, tabs))
     if site.tabs["hospital"]:
-        built.append(build_places_page(site, tabs, "hospital"))
+        n = len(scoped_list(site, "hospital"))
+        parts = page_parts(n)
+        for part in range(1, parts + 1):
+            built.append(build_places_page(site, tabs, "hospital", part=part, parts=parts))
     if site.tabs["mart"]:
-        built.append(build_places_page(site, tabs, "mart"))
+        n = len(scoped_list(site, "mart"))
+        parts = page_parts(n)
+        for part in range(1, parts + 1):
+            built.append(build_places_page(site, tabs, "mart", part=part, parts=parts))
     if site.tabs["sports"]:
-        built.append(build_places_page(site, tabs, "sports"))
+        n = len(scoped_list(site, "sports"))
+        parts = page_parts(n)
+        for part in range(1, parts + 1):
+            built.append(build_places_page(site, tabs, "sports", part=part, parts=parts))
     if site.tabs["kids"]:
         built.append(build_kids_page(site, tabs))
     if site.tabs["trip"]:

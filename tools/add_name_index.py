@@ -29,11 +29,23 @@ def _load_data():
                 if depth == 0:
                     return json.loads(src[i:j + 1])
     data = {}
-    for f in sorted((root / 'data').glob('*.json')):
+    for f in sorted((root / 'data').glob('*.json'), key=_part_key):
         part = json.loads(f.read_text(encoding='utf-8'))
-        if isinstance(part, dict):
-            data.update(part)
+        if not isinstance(part, dict):
+            continue
+        for k, v in part.items():
+            # places-2.json 처럼 나눠 담은 목록은 이어 붙인다(2026-12-14)
+            if isinstance(data.get(k), list) and isinstance(v, list):
+                data[k] = data[k] + v
+            else:
+                data[k] = v
     return data
+
+
+def _part_key(f):
+    """places.json → places-2.json 순서로 읽는다(목록 순서 유지)."""
+    m = re.match(r'(.+?)(?:-(\d+))?\.json$', f.name)
+    return (m.group(1), int(m.group(2))) if m and m.group(2) else ((m.group(1), 1) if m else (f.name, 1))
 
 
 DATA = _load_data()
@@ -58,10 +70,12 @@ for p in DATA.get('places') or []:
     elif c.startswith('mart'): by['mart'].append(p)
     elif c.startswith('fit'): by['sports'].append(p)
     elif c.startswith('park'): by['kids'].append(p)
-# 병의원·약국은 data-clinic.js 쪽(별도 파일)에 있으므로 index.html 안 값과 합친다
-clinic_src = (root / 'data-clinic.js').read_text(encoding='utf-8')
-k = clinic_src.index('= [')
-CLINIC = json.loads(clinic_src[k + 1: clinic_src.rindex(';')])
+# 병의원·약국은 data-clinic-1.js·data-clinic-2.js(별도 파일)에 있으므로 index.html 안 값과 합친다
+CLINIC = []
+for cf in sorted(root.glob('data-clinic*.js')):
+    clinic_src = cf.read_text(encoding='utf-8')
+    k = clinic_src.index('= [')
+    CLINIC += json.loads(clinic_src[k + 1: clinic_src.rindex(';')])
 
 blocks = [('병의원·약국', 'hospital', names(CLINIC) + names(by['hospital'])),
           ('마트·편의', 'mart', names(by['mart'])),
