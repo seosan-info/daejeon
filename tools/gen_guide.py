@@ -272,6 +272,11 @@ def site_info(repo: Path, data: dict) -> dict:
     m = re.search(r"<title>(.*?)</title>", src, re.S)
     title = re.sub(r"\s+", " ", m.group(1)).strip() if m else repo.name
     label = re.split(r"\s+[—–|]\s+", title)[0].strip()
+    _sn = re.search(r'<meta property="og:site_name" content="(.*?)"', src)
+    if _sn:
+        _sl = re.sub(r"\s*생활정보$", "", _sn.group(1)).strip()
+        if _sl: label = _sl
+    label = re.sub(r"\s*심야약국·일요일 병원·마트 휴무일·아이 나들이 생활정보$", "", label).strip() or label
     for suf in (" 생활정보", "생활정보"):
         if label.endswith(suf):
             label = label[: -len(suf)].strip()
@@ -291,7 +296,7 @@ def site_info(repo: Path, data: dict) -> dict:
         or meta.get("deals_updated")
         or ""
     )
-    return {"label": label, "title": title, "about": about, "base": base, "updated": updated}
+    return {"label": label, "display": (_sn.group(1).strip() if _sn else label), "title": title, "about": about, "base": base, "updated": updated}
 
 
 # ────────────────────────────────────────────────────────── 탭 구성
@@ -412,7 +417,7 @@ class Site:
         self.info = site_info(repo, self.data)
         self.label = self.info["label"]
         self.title = self.info["title"]
-        self.display = re.split(r"\s+[—–|]\s+", self.title)[0].strip()
+        self.display = (self.info.get("display") or "").strip() or (self.info.get("label") or "").strip() or re.split(r"\s+[—–|]\s+", self.title)[0].strip()
         self.about = self.info["about"]
         self.base = self.info["base"]
         self.updated = self.info["updated"]
