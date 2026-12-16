@@ -921,11 +921,13 @@ footer .fnote{flex:1 1 100%;margin:0;font-size:11.5px;line-height:1.6;color:var(
 @media(min-width:700px){.nstop-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .ndir{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:9px 10px 8px;min-width:0}
 .ndir.is-live{border-color:#c9e8d8;background:linear-gradient(180deg,#f8fdfa,#fff 62%)}
-.ndir header{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 7px}
+.ndir header{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 5px}
+.ndir-line{display:flex;margin:0 0 7px;min-width:0}
 .ndir-nm{font-size:12.6px;font-weight:800;color:var(--ink);letter-spacing:-.02em;word-break:keep-all}
 .ndir-nm i{font-style:normal;font-size:10px;font-weight:650;color:var(--muted2);margin-left:3px;font-variant-numeric:tabular-nums}
 .ndir-dir{padding:1px 7px;border-radius:5px;background:var(--green-s);color:var(--green-d);font-size:10.4px;
   font-weight:750;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* 방면 뱃지는 이름줄 아래 자기 줄에 — 두 장이 나란히 떠도 같은 자리에서 읽힌다 */
 .nbadge{margin-left:auto;display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
   font-size:10px;font-weight:800;white-space:nowrap;letter-spacing:-.02em}
 .nbadge.live{background:#dff5e8;color:#0f5c3d;box-shadow:inset 0 0 0 1px #bfe8d2}
@@ -3728,6 +3730,70 @@ const NS_HUBS = [
   { t:'정부대전청사', ns:["정부대전청사남문", "정부대전청사동문", "정부대전청사서문"] },
   { t:'대전시청', ns:["대전광역시청", "시청역", "시청환승지"] }
 ];
+/* ══ 🧭 정류장 방면 이름 — 같은 이름 정류장(양방향·인접 승강장) 구분 ═══════
+   · TAGO 정류장 목록·도착정보에는 방면(상행/하행) 필드가 없다. 정류장 자체는
+     이름·번호·좌표뿐이라, 같은 이름 카드가 2~3장 뜨면 어느 쪽인지 알 수 없었다.
+   · 그래서 이미 배포한 정적 `routes.json`(노선별 경유 정류장 순서)에서 ‘이 정류장
+     다음 정류장’을 세어 가장 많이 가는 곳을 `○○ 방면`으로 쓴다. 다음 정류장이
+     없는 종점 승강장은 `○○에서 도착`. 서버·API 호출 없이 정적 파일 1회로 끝난다. */
+const NSD = { map:null, p:null };
+function nsDirBuild(routes){
+  const acc = {}, out = {};
+  const add = (code, kind, nm) => {
+    const k = String(code == null ? '' : code);
+    if (!k) return;
+    const e = acc[k] || (acc[k] = { n:{}, p:{}, own:'' });
+    if (kind === 'own'){ if (nm) e.own = nm; return; }
+    if (nm) e[kind][nm] = (e[kind][nm] || 0) + 1;
+  };
+  (routes || []).forEach(r => (r && r.cs || []).forEach(c => {
+    const st = (c && c.stops) || [];
+    for (let i = 0; i < st.length; i++){
+      const s = st[i] || [];
+      add(s[1], 'own', String(s[0] || '').trim());
+      if (st[i + 1]) add(s[1], 'n', String(st[i + 1][0] || '').trim());
+      if (i > 0) add(s[1], 'p', String(st[i - 1][0] || '').trim());
+    }
+  }));
+  const pick = (o, own, max) => {
+    const list = Object.keys(o).filter(nm => nm && nm !== own).sort((a, b) => o[b] - o[a]);
+    if (!list.length) return [];
+    const names = [list[0]];
+    if (max > 1 && list[1] && o[list[1]] * 2 >= o[list[0]] && (list[0] + '·' + list[1]).length <= 11) names.push(list[1]);
+    return names.slice(0, max);
+  };
+  Object.keys(acc).forEach(k => {
+    const e = acc[k];
+    const nx = pick(e.n, e.own, 2), pv = pick(e.p, e.own, 1);
+    if (nx.length) out[k] = nx.join('·') + ' 방면';
+    else if (pv.length) out[k] = pv[0] + '에서 도착';
+  });
+  /* 지역마다 정류장 코드 형식이 다르다(TAGO nodeid `DJB8002736` · nodeno `8002736`).
+     숫자만 남긴 별칭을 함께 두어 둘 다로 찾히게 한다. */
+  Object.keys(out).forEach(k => {
+    const dg = k.replace(/[^0-9]/g, '');
+    if (dg && dg !== k && !out[dg]) out[dg] = out[k];
+  });
+  return out;
+}
+function nsDirOf(node){
+  const m = NSD.map;
+  if (!m || !node) return '';
+  const id = String(node.id == null ? '' : node.id), no = String(node.no == null ? '' : node.no);
+  return m[id] || m[no] || m[id.replace(/[^0-9]/g, '')] || m[no.replace(/[^0-9]/g, '')] || '';
+}
+/* 정적 routes.json 1회 로드 → 방면 이름표를 만들고 카드만 다시 그린다 (실시간 조회는 그대로) */
+function nsDirLoad(){
+  if (NSD.map || NSD.p) return NSD.p;
+  const load = () => (typeof loadRoutes === 'function') ? loadRoutes()
+    : fetch('./routes.json', { cache:'force-cache' }).then(r => r.json());
+  NSD.p = load().then(d => {
+    NSD.map = nsDirBuild(d && d.routes);
+    if (Object.keys(NSD.map).length && typeof nstopPaint === 'function' && document.getElementById('nstopBody')) nstopPaint();
+    return NSD.map;
+  }).catch(() => { NSD.map = {}; });
+  return NSD.p;
+}
 const nsEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const nsPad = n => (n < 10 ? '0' : '') + n;
 function nsClock(){ const d = new Date(Date.now() + 9 * 3600 * 1000); return nsPad(d.getUTCHours()) + ':' + nsPad(d.getUTCMinutes()); }
@@ -4124,7 +4190,7 @@ function nsCard(d, g){
     ? (hasBis ? '<span class="nbadge live"><i class="live-dot" aria-hidden="true"></i>실시간</span>' : '<span class="nbadge gps">실시간 GPS</span>')
     : (res && res.loading ? '<span class="nbadge wait"><i class="live-dot" aria-hidden="true"></i>확인 중</span>'
       : '<span class="nbadge none">도착정보 없음</span>');
-  const dir = (res && res.dirLabel) || '';
+  const dir = (res && res.dirLabel) || nsDirOf(d.node) || '';
   const names = [];
   routes.forEach(r => { if (r.no && names.indexOf(r.no) < 0) names.push(r.no); });
   const foot = names.length
@@ -4140,11 +4206,13 @@ function nsCard(d, g){
     + '" data-no="' + nsEsc((d.node && d.node.no) || '') + '" data-lat="' + (d.node && d.node.lat != null ? d.node.lat : '')
     + '" data-lng="' + (d.node && d.node.lng != null ? d.node.lng : '') + '" title="정류장 위치 보기">'
     + nsEsc((d.node && d.node.nm) || g.name) + (d.node && d.node.no ? '<i>No. ' + nsEsc(d.node.no) + '</i>' : '') + '</button>'
-    + (dir ? '<span class="ndir-dir">' + nsEsc(dir) + '</span>' : '') + badge + '</header>'
+    + badge + '</header>'
+    + (dir ? '<p class="ndir-line"><span class="ndir-dir">' + nsEsc(dir) + '</span></p>' : '')
     + body + foot + '</article>';
 }
 function nstopPaint(){
   const box = document.getElementById('nstopBody');
+  try { nsDirLoad(); } catch(e){}
   const g = NSTOP.groups[NSTOP.gi];
   if (!box || !g) return;
   let note = '';
