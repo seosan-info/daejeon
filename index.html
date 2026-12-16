@@ -1434,11 +1434,29 @@ body.lock{overflow:hidden}
 
 /* ══ 🔥 실시간핫딜 — 가로 리스트형 + 할인율 강조 (2026-12-13) ══ */
 .hd-box{border:1px solid #e2e8f0;border-radius:16px;background:#fff;padding:14px 12px;box-shadow:0 2px 10px rgba(15,23,42,.04)}
-.hd-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.hd-head-t{font-size:15px;font-weight:850;color:#0f172a;letter-spacing:-.03em;display:flex;align-items:center;gap:5px}
-.hd-head-more{display:inline-flex;align-items:center;gap:3px;padding:5px 10px;border:1px solid #cbd5e1;border-radius:999px;
+.hd-head{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-bottom:10px;flex-wrap:nowrap}
+.hd-head-t{flex:0 0 auto;font-size:15px;font-weight:850;color:#0f172a;letter-spacing:-.03em;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.hd-head-quiz{flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;padding:5px 10px;border-radius:999px;
+  background:linear-gradient(135deg,#e2490f 0%,#c02a0b 100%);color:#fff;font-size:11.5px;font-weight:800;
+  letter-spacing:-.03em;white-space:nowrap;text-decoration:none;box-shadow:0 3px 8px rgba(190,55,12,.24)}
+@media(hover:hover){.hd-head-quiz:hover{filter:brightness(1.06)}}
+.hd-head-quiz:focus-visible{outline:2px solid #c02a0b;outline-offset:2px}
+.hd-head-more{flex:0 0 auto;margin-left:auto;display:inline-flex;align-items:center;gap:3px;padding:5px 10px;border:1px solid #cbd5e1;border-radius:999px;
   background:#fff;color:#104c86;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap}
 .hd-head-more:hover{background:#f8fafc;border-color:#94a3b8}
+@media(max-width:400px){
+  .hd-head{gap:5px}
+  .hd-head-t{font-size:13px;gap:4px;letter-spacing:-.04em}
+  .hd-head-quiz{font-size:10.6px;padding:4px 7px;gap:1px}
+  .hd-head-more{font-size:10.6px;padding:4px 7px;gap:2px}
+  .hd-head-more .hd-more-b{display:none}
+}
+@media(max-width:380px){
+  .hd-head{gap:4px}
+  .hd-head-t{font-size:12.4px;gap:3px}
+  .hd-head-quiz{font-size:10.1px;padding:4px 6px}
+  .hd-head-more{font-size:10.1px;padding:4px 6px}
+}
 .hd-list{display:flex;flex-direction:column;gap:9px}
 .hd-card{display:flex;align-items:center;gap:11px;min-width:0;padding:11px;text-decoration:none;color:inherit;
   border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.03);
@@ -2007,7 +2025,7 @@ const TIERS = [
           ['cafe','카페·빵·간식'],['chicken','버거·치킨·피자'],['mart','마트']] },
   { id:'bus',     label:'🚌 버스노선표',   sm:'🚌 버스노선표',   icon:'bus',
     subs:[['city','시내버스'],['inter','시외·고속·공항']] },
-  { id:'hotdeal', label:'실시간핫딜', sm:'실시간핫딜',  icon:'fire', hot:true, subs:[] }
+  { id:'hotdeal', label:'🎁 무료퀴즈', sm:'🎁 무료퀴즈',  icon:'fire', hot:true, subs:[] }
 ];
 /* ⭐ 즐겨찾기는 3×3 9번째 칸에서 검색창 옆 작은 별 버튼으로 이동(2026-12-09 파일럿).
    탭 목록에는 없지만 state.tier='fav' 화면은 그대로 쓴다. */
@@ -3557,7 +3575,8 @@ function hdPaint(){
   el.count.innerHTML = `<span class="where">🔥 실시간핫딜</span> <b>${HD_ITEMS ? Math.min(n, HD_SHOW) : '·'}</b>개 상품`;
   if (n){
     const head = `<div class="hd-head"><div class="hd-head-t">🛒 오늘의 쿠팡 최저가</div>`
-      + `<a class="hd-head-more" href="${hdHome()}" target="_blank" rel="noopener noreferrer">전체 ${HD_TOTAL || n}개 보기 →</a></div>`;
+      + `<a class="hd-head-quiz" href="https://seosan-info.github.io/free-quiz/" aria-label="오늘의 무료 공짜 퀴즈·응모 보기">🎁 무료퀴즈 →</a>`
+      + `<a class="hd-head-more" href="${hdHome()}" target="_blank" rel="noopener noreferrer">전체 ${HD_TOTAL || n}개<span class="hd-more-b"> 보기</span> →</a></div>`;
     el.list.innerHTML = `<div class="hd-box">${head}${hdNote()}<div class="hd-list">${HD_ITEMS.slice(0, HD_SHOW).map(hdCard).join('')}</div></div>` + hdTail();
     return;
   }
