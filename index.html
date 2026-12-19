@@ -1661,6 +1661,34 @@ footer .fupd{margin:0 0 7px;font-size:11.3px;line-height:1.5;color:var(--muted2)
 </div>
 
 
+<style>
+/* ── 구별 생활정보 바로가기 (2026-12-19 · 대전 5개 구 사이트 연결) ── */
+.gunav{margin:12px auto 0;padding:0 14px;max-width:1180px}
+.gunav .gutitle{font-size:12.5px;font-weight:800;letter-spacing:-.03em;color:#5b6660;margin:0 2px 6px}
+.gunav ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.gunav li{display:flex;min-width:0}
+.gunav a,.gunav span.gucard{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:7px 24px 7px 13px;border-radius:14px;
+  background:linear-gradient(180deg,#fff 0%,#f7faf8 100%);border:1px solid rgba(21,94,54,.12);
+  box-shadow:0 1px 1px rgba(21,94,54,.04),0 3px 9px rgba(21,94,54,.06);text-decoration:none;color:#16211c;
+  font-size:15.5px;font-weight:800;letter-spacing:-.04em;white-space:nowrap}
+.gunav a::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:calc(100% - 18px);border-radius:0 3px 3px 0;background:var(--c,#1f6b52);opacity:.72}
+.gunav a .gar{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--cb,rgba(31,107,82,.1));color:var(--c,#1f6b52)}
+.gunav a .gar::before{content:"";display:block;width:5px;height:5px;margin-left:-2px;border-top:1.4px solid currentColor;border-right:1.4px solid currentColor;transform:rotate(45deg)}
+.gunav span.gucard{color:#5b6660;font-weight:750;background:linear-gradient(180deg,#fbfbfa 0%,#f2f4f0 100%);border:1px dashed rgba(22,33,28,.14);box-shadow:none}
+.gunav .soon-tag{font-size:10px;font-weight:750;color:#6b7566;background:#fff;border:1px solid rgba(22,33,28,.1);border-radius:999px;padding:1px 6px;white-space:nowrap}
+@media(max-width:560px){.gunav{padding:0 12px;margin-top:10px}.gunav ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.gunav a,.gunav span.gucard{font-size:14px;min-height:42px;padding:6px 22px 6px 11px}}
+</style>
+<nav class="gunav" aria-label="대전 구별 생활정보">
+  <p class="gutitle">🏘️ 구별 생활정보</p>
+  <ul>
+    <li><a href="https://seosan-info.github.io/daejeon-daedeok/" style="--c:#1f6b52;--cb:rgba(31,107,82,.10)">대덕구<span class="gar" aria-hidden="true"></span></a></li>
+    <li><a href="https://seosan-info.github.io/daejeon-donggu/" style="--c:#2f7fa8;--cb:rgba(47,127,168,.13)">동구<span class="gar" aria-hidden="true"></span></a></li>
+    <li><a href="https://seosan-info.github.io/daejeon-junggu/" style="--c:#3f5fa6;--cb:rgba(63,95,166,.13)">중구<span class="gar" aria-hidden="true"></span></a></li>
+    <li><span class="gucard">서구<span class="soon-tag">준비중</span></span></li>
+    <li><span class="gucard">유성구<span class="soon-tag">준비중</span></span></li>
+  </ul>
+</nav>
+
 <div class="toolbar">
   <div class="wrap">
     <div class="searchrow" id="searchrow">
