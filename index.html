@@ -5164,7 +5164,7 @@ function bmOpen(no){
   rlStart(String(no).replace(/[^0-9-]/g, ''));
   if (!(history.state && history.state.routeModal)) history.pushState({ routeModal: true }, '');
   bmTitle.textContent = no + '번 노선도';
-  bmLive.href = naverBusUrl(String(no).replace(/[^0-9-]/g, ''));
+  bmLive.href = naverBusUrl(no);
   bmSub.textContent = '';
   bmStops.innerHTML = '<li><span class="sq"></span><span class="snm">정류장을 불러오는 중…</span><span class="sno"></span></li>';
   bmList.innerHTML = '';
