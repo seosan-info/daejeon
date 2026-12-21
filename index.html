@@ -5973,6 +5973,9 @@ function passQuery(url){
   } catch(e){}
 })();
 
+
+/* 공유 요약(heroshare-js)이 같은 데이터를 읽도록 노출 — 2026-12-22 순환점검 */
+try { window.PLACES = PLACES; window.KIDS = KIDS; window.PARKS = PARKS; window.EVENTS = EVENTS; window.DEALS = DEALS; window.ALL = ALL; window.inTier = inTier; } catch (e) {}
 })();
 </script>
 <button class="totop-fab" id="totopFab" type="button" aria-label="맨 위로" title="맨 위로">
