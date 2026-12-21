@@ -6231,7 +6231,7 @@ main{padding-top:9px;padding-bottom:30px}
     return null;
   }
   function flagCount(flag){
-    try { if (typeof ALL !== 'undefined') return ALL.filter(function (o) { return !!(o && o[flag]); }).length; } catch (e) {}
+    try { if (typeof ALL !== 'undefined') return ALL.filter(function (o) { return !!(o && o[flag]) && (typeof inTier !== 'function' || inTier(o, 'clinic')); }).length; } catch (e) {}
     return null;
   }
   function kidsShort(){
