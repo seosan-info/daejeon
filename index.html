@@ -3885,8 +3885,8 @@ function nsItems(path, params){
   if (!q.has('cityCode') && typeof NS_CITY !== 'undefined' && NS_CITY) q.set('cityCode', NS_CITY);   /* TAGO 조회 cityCode 필수 — 누락 시 Worker 기본 34050(서산)로 조회됨 */
   /* 응답 없는 1개 노선이 전체를 붙잡지 않게 4.5초에 끊는다 */
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const ms = (path.indexOf('getSttnNoList') >= 0) ? 9000
-    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 6000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
+  const ms = (path.indexOf('getSttnNoList') >= 0) ? 18000
+    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 10000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
   const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch(e){} }, ms) : null;
   const opt = { cache:'no-store' };
   if (ctrl) opt.signal = ctrl.signal;
@@ -3922,17 +3922,19 @@ function nsStops(){
     const raw = localStorage.getItem('daejeon_stops_v1');
     if (raw){
       const o = JSON.parse(raw);
-      if (o && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000) return Promise.resolve(o.v);
+      if (o && o.full && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000) return Promise.resolve(o.v);
     }
   } catch(e){}
   const one = (pg, tryN) => nsItems('BusSttnInfoInqireService/getSttnNoList', { cityCode:NS_CITY, numOfRows:1000, pageNo:pg })
     .catch(e => (tryN > 1 ? new Promise(r => setTimeout(r, 700)).then(() => one(pg, tryN - 1)) : Promise.reject(e)));
-  return Promise.all([one(1, 2), one(2, 2).catch(() => [])]).then(parts => {
+  let p2ok = true;
+  return Promise.all([one(1, 2), one(2, 2).catch(() => { p2ok = false; return []; })]).then(parts => {
     const v = parts[0].concat(parts[1]).map(s => ({
       id: String(s.nodeid || ''), nm: String(s.nodenm || '').trim(), no: String(s.nodeno || ''),
       lat: Number(s.gpslati), lng: Number(s.gpslong)
     })).filter(s => s.id && s.nm && isFinite(s.lat) && isFinite(s.lng));
-    try { localStorage.setItem('daejeon_stops_v1', JSON.stringify({ t:Date.now(), v:v })); } catch(e){}
+    const full = parts[0].length > 0 && (parts[0].length < 1000 || (p2ok && parts[1].length > 0));
+    if (full) { try { localStorage.setItem('daejeon_stops_v1', JSON.stringify({ t:Date.now(), v:v, full:true })); } catch(e){} }
     return v;
   });
 }
@@ -4069,14 +4071,17 @@ function nsSearchClose(){
   const q = document.getElementById('nstopQ');
   if (q) q.setAttribute('aria-expanded', 'false');
 }
-function nsHubPick(i){
+function nsHubPick(i, retry){
   const hub = NS_HUBS[i];
   if (!hub) return;
   const go = all => {
     NSTOP.all = all;
     let first = null;
     for (const nm of hub.ns){ first = all.filter(s => s.nm === nm)[0]; if (first) break; }
-    if (!first){ nsBar('거점 정류장을 찾지 못했습니다', true); return; }
+    if (!first){
+      if (!retry){ NSTOP.all = null; nsBar('‘' + hub.t + '’ 정류장을 다시 찾는 중…', true); return nsHubPick(i, true); }
+      nsBar('거점 정류장을 찾지 못했습니다', true); return;
+    }
     nsPickStop({ nm:first.nm, id:first.id, label:hub.t, hub:hub, lat:first.lat, lng:first.lng, no:first.no });
   };
   if (NSTOP.all && NSTOP.all.length) return go(NSTOP.all);
@@ -4394,7 +4399,7 @@ function nsTopSave(id, res){
 function nsStopsSync(){
   try {
     const o = JSON.parse(localStorage.getItem(NSTOP.key.replace(/_nearstop$/, '_stops_v1')) || 'null');
-    if (o && o.v && o.v.length) return o.v;
+    if (o && o.full && o.v && o.v.length) return o.v;
   } catch(e){}
   return null;
 }
