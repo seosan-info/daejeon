@@ -3917,7 +3917,7 @@ function nsEach(list, limit, fn){
     for (let j = 0; j < Math.min(limit, list.length); j++) run();
   });
 }
-/* 대전광역시 정류장 전체(약 1,700곳) — 12시간 캐시 */
+/* 대전광역시 정류장 전체(약 3,000곳) — 12시간 캐시 */
 function nsStops(){
   try {
     const raw = localStorage.getItem('daejeon_stops_v1');
@@ -3928,14 +3928,23 @@ function nsStops(){
   } catch(e){}
   const one = (pg, tryN) => nsItems('BusSttnInfoInqireService/getSttnNoList', { cityCode:NS_CITY, numOfRows:1000, pageNo:pg })
     .catch(e => (tryN > 1 ? new Promise(r => setTimeout(r, 700)).then(() => one(pg, tryN - 1)) : Promise.reject(e)));
-  let p2ok = true;
-  return Promise.all([one(1, 2), one(2, 2).catch(() => { p2ok = false; return []; })]).then(parts => {
-    const v = parts[0].concat(parts[1]).map(s => ({
+  /* 정류장이 2,000곳을 넘는 시(대전 3,033 · 부산 8,404 · 광주 4,397 등)는
+     두 페이지만 받으면 뒤쪽 정류장(대전 1,033곳)이 목록에 없어 거점 칩·이름 검색이 안 잡힌다.
+     첫 장이 꽉 찼으면 다음 장을 이어 받아 전체를 모은다(최대 12장=12,000곳, 12시간 캐시). */
+  const grab = (pg, acc) => one(pg, 2).then(list => {
+    if (!list.length) return { parts: acc, done: false };   /* 빈 응답(TAGO 일시 오류·지연)은 마지막 장이 아니라 실패로 본다 */
+    const next = acc.concat(list);
+    return (list.length >= 1000 && pg < 12) ? grab(pg + 1, next) : { parts: next, done: true };
+  }).catch(() => ({ parts: acc, done: false }));
+  return one(1, 2).then(first => {
+    if (!first.length) return { parts: first, done: false };
+    return (first.length < 1000) ? { parts: first, done: true } : grab(2, first);
+  }).then(res => {
+    const v = res.parts.map(s => ({
       id: String(s.nodeid || ''), nm: String(s.nodenm || '').trim(), no: String(s.nodeno || ''),
       lat: Number(s.gpslati), lng: Number(s.gpslong)
     })).filter(s => s.id && s.nm && isFinite(s.lat) && isFinite(s.lng));
-    const full = parts[0].length > 0 && (parts[0].length < 1000 || (p2ok && parts[1].length > 0));
-    if (full) { try { localStorage.setItem('daejeon_stops_v1', JSON.stringify({ t:Date.now(), v:v, full:true })); } catch(e){} }
+    if (res.done) { try { localStorage.setItem('daejeon_stops_v1', JSON.stringify({ t:Date.now(), v:v, full:true })); } catch(e){} }
     return v;
   });
 }
