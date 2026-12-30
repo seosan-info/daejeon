@@ -40,6 +40,235 @@ def slug_id(i: int) -> str:
     return f"g{i}"
 
 
+# ── 2026-12-30 2단계: GSC CTR 개선 + 가이드 쿠팡 파트너스 1줄 ────────────────
+#  · guide/bus·trip·kids 의 <title>/<meta name="description">(og 포함)를 단축 지역명 +
+#    실제 수치(노선·시외·실내·무료·1시간 이내) + 겨울 실내 의도로 다시 쓴다.
+#    수치는 그 페이지가 실제로 싣는 자료(site.routes_json·site.bus·site.kids·site.park_all)에서
+#    세므로, 자료가 바뀌면 제목도 같이 따라간다(지어낸 값 없음).
+#  · 본문 상단 요약(stamp) 아래에 쿠팡 파트너스 1줄 카드를 둔다. 상품은
+#    https://today-local.com/hotdeal/deals.json 의 검증 상품만 쓰고(정적 폴백),
+#    브라우저에서 최신 deals.json 을 다시 읽어 슬롯(bus/kids/trip)에 맞는 특가로 갱신한다.
+#    크리에이터샵(threads/·litt.ly/) 링크는 쓰지 않는다.
+REGION_SHORT = "대전"            # 단축 지역명(검색어 형태)
+CTR_SLOTS = ("bus", "kids", "trip")           # 제목·설명을 다시 쓰는 guide 하위 경로
+TRIP_BANDS = ("1h", "2h")         # 나들이 거리 기준(수도권·광역시 2시간, 지방 시·군 3시간)
+
+COUPANG_DEALS_URL = "https://today-local.com/hotdeal/deals.json"
+# 2026-12-30 today-local.com/hotdeal/deals.json 실제 상품(정적 폴백 — 아래 스크립트가 최신 특가로 갱신)
+COUPANG_PICK = {
+    "bus":  {"k": "🔥 겨울 외출 준비 · 광고",
+             "n": "[국내생산]해피데이 포켓형 대용량 핫팩 150g", "p": 12820, "o": 0,
+             "u": "https://link.coupang.com/a/joTOliHyTI"},
+    "kids": {"k": "🔥 아이랑 함께 · 광고",
+             "n": "핑크퐁 한글버스", "p": 34110, "o": 43,
+             "u": "https://link.coupang.com/a/i9tlU3oeAK"},
+    "trip": {"k": "🔥 겨울 나들이 준비 · 광고",
+             "n": "페이퍼플레인키즈 아동 방수 털부츠", "p": 22660, "o": 52,
+             "u": "https://link.coupang.com/a/jammtk5fAO"},
+}
+COUPANG_TAG = "이 포스팅은 쿠팡 파트너스 활동의 일환으로 이에 따른 일정액의 수수료를 제공받습니다."
+COUPANG_CSS = (
+    "section.cpbox{margin:0 0 16px;padding:11px 13px;border:1px solid #f0d2bd;border-radius:12px;"
+    "background:#fffaf6}"
+    "section.cpbox a.cpl{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;"
+    "text-decoration:none;color:inherit}"
+    ".cpl-k{font-size:11.5px;font-weight:800;color:#b4530f;background:#ffe9d8;border-radius:999px;"
+    "padding:2px 8px}"
+    ".cpl-n{flex:1 1 100%;font-size:14px;font-weight:700;line-height:1.45}"
+    ".cpl-p{font-size:13.5px;color:#c2410c;font-weight:700}"
+    ".cpl-p b{font-size:14.5px;color:#d6336c;margin-right:3px}"
+    ".cpl-go{margin-left:auto;font-size:12.5px;font-weight:800;color:#1f6b52}"
+    "section.cpbox p.cpl-fine{margin:7px 0 0;font-size:11.5px;line-height:1.5;color:#8a8f8b}"
+)
+COUPANG_JS = (
+    "(function(){try{if(!window.fetch)return;"
+    "var a=document.querySelector('a.cpl[data-slot]');if(!a)return;"
+    "var slot=a.getAttribute('data-slot');"
+    "var STRONG={bus:/핫팩|보조배터리|여행|캐리어|우산|장갑|목도리|귀마개/,"
+    "kids:/한글|장난감|완구|퍼즐|그림책|키즈|아동/,"
+    "trip:/방한|부츠|장갑|목도리|패딩|유모차|물병|도시락|핫팩|보조배터리/};"
+    "var SOFT={bus:/충전|전기요|가습|난방|생활용품/,"
+    "kids:/출산|유아|베이비|어린이|실내|놀이|도서|음반/,"
+    "trip:/출산|유아|아동|키즈|어린이|베이비/};"
+    "var OFFSET={bus:0,kids:5,trip:9};"
+    "if(!STRONG[slot])return;"
+    "var t=new Date(Date.now()+9*3600*1000);"
+    "var day=''+t.getUTCFullYear()+('0'+(t.getUTCMonth()+1)).slice(-2)+('0'+t.getUTCDate()).slice(-2);"
+    "fetch('https://today-local.com/hotdeal/deals.json?d='+day,{cache:'no-store'})"
+    ".then(function(r){return r.ok?r.json():null;})"
+    ".then(function(j){"
+    "var items=(j&&j.items)||[],seen={},pool=[],i,it,u,p,off,id;"
+    "for(i=0;i<items.length;i++){it=items[i];"
+    "if(!it||!it.name||!it.url)continue;"
+    "u=String(it.url);p=Math.round(Number(it.price));"
+    "if(!/^https:\\/\\/link\\.coupang\\.com\\//.test(u))continue;"
+    "if(!(p>0&&p<100000000))continue;"
+    "off=Math.round(Number(it.discount)||0);"
+    "if(!off&&Number(it.originalPrice)>p){off=Math.round((1-p/Number(it.originalPrice))*100);}"
+    "id=String(it.id||it.name);if(seen[id])continue;seen[id]=1;"
+    "pool.push({i:id,n:String(it.name),p:p,o:off,u:u,f:!!it.featured,"
+    "k:String(it.name)+' '+String(it.category||'')+' '+String(it.group||'')});}"
+    "if(!pool.length)return;"
+    "var feat=[],base,cand=[],dd,ord,pick,q,j,out;"
+    "for(i=0;i<pool.length;i++){if(pool[i].f)feat.push(pool[i]);}"
+    "base=feat.length>=3?feat:pool;"
+    "function gather(kw){out=[];var seen2={},x;"
+    "for(j=0;j<base.length;j++){x=base[j];if(kw.test(x.k)&&!seen2[x.i]){seen2[x.i]=1;out.push(x);}}"
+    "for(j=0;j<pool.length;j++){x=pool[j];if(kw.test(x.k)&&!seen2[x.i]){seen2[x.i]=1;out.push(x);}}"
+    "return out;}"
+    "cand=gather(STRONG[slot]);"
+    "if(!cand.length&&SOFT[slot])cand=gather(SOFT[slot]);"
+    "if(!cand.length)cand=base;"
+    "dd=new Date(Date.now()+9*3600*1000);"
+    "ord=Math.floor(Date.UTC(dd.getUTCFullYear(),dd.getUTCMonth(),dd.getUTCDate())/86400000);"
+    "pick=cand[(ord+OFFSET[slot])%cand.length];if(!pick)return;"
+    "a.setAttribute('href',pick.u);"
+    "q=a.querySelector('.cpl-n');if(q)q.textContent=pick.n;"
+    "q=a.querySelector('.cpl-p');if(q)q.innerHTML=(pick.o>=10?'<b>'+pick.o+'%</b> ':'')"
+    "+Math.round(pick.p).toLocaleString('ko-KR')+'원';})"
+    ".catch(function(){});}catch(e){}})();"
+)
+
+
+def _ctr_slot(path: str) -> str:
+    parts = [x for x in (path or "").split("/") if x]
+    if len(parts) >= 2 and parts[0] == "guide" and parts[1] in ("bus", "kids", "trip"):
+        return parts[1]
+    return ""
+
+
+def _ctr_page_no(path: str) -> str:
+    parts = [x for x in (path or "").split("/") if x]
+    return parts[2] if len(parts) >= 3 and parts[2].isdigit() else ""
+
+
+def _cnt(items, pred) -> int:
+    return len([x for x in items if pred(x)])
+
+
+def _trip_items(site):
+    """나들이 목록 — 제목 수치와 본문 목록이 같은 기준(TRIP_BANDS)을 쓰게 한다."""
+    return [k for k in site.kids if k.get("band") in TRIP_BANDS]
+
+
+def _trip_stats(site) -> dict:
+    items = _trip_items(site)
+
+    def fee(k):
+        return str(k.get("fee") or "")
+
+    return {
+        "n": len(items),
+        "indoor": _cnt(items, lambda k: k.get("indoor") is True),
+        "free": _cnt(items, lambda k: "무료" in fee(k)),
+        "h1": _cnt(items, lambda k: k.get("band") == "1h"),
+        "h2": _cnt(items, lambda k: k.get("band") in ("1h", "2h")),
+        "h3": _cnt(items, lambda k: k.get("band") == "3h"),
+    }
+
+
+def _bus_counts(site):
+    """시내버스 노선 수(routes.json)와 시외·고속 노선 수(터미널 자료) — 페이지가 싣는 그 표의 행 수."""
+    n = len(((site.routes_json or {}).get("routes")) or [])
+    bus = site.bus if isinstance(site.bus, dict) else {}
+    term = [x for x in (bus.get("TERM_ROUTES") or []) if isinstance(x, dict)]
+    inter = bus.get("inter")
+    inter = [x for x in inter if isinstance(x, dict)] if isinstance(inter, list) else []
+    m = len(set([x.get("dest") or x.get("name") for x in term if (x.get("dest") or x.get("name"))]))
+    if not m:
+        m = len(set([x.get("name") or x.get("dest") for x in inter if (x.get("name") or x.get("dest"))]))
+    return n, m
+
+
+def ctr_meta(site, path: str, title: str, desc: str, lead: str):
+    """guide/bus·kids·trip 의 제목·설명을 실제 수치 기반 고CTR 문구로 바꾼다(그 외 페이지는 그대로)."""
+    slot = _ctr_slot(path)
+    if slot not in CTR_SLOTS:
+        return title, desc, lead
+    page = _ctr_page_no(path)
+    if slot == "bus":
+        n, m = _bus_counts(site)
+        if not n and not m:
+            return title, desc, lead
+        tail = ""
+        if n:
+            tail = f" (노선 {fmt(n)}개" + (f"·시외 {fmt(m)}곳" if m else "") + ")"
+        elif m:
+            tail = f" (시외 {fmt(m)}곳)"
+        t = f"{REGION_SHORT} 시내버스 시간표·막차·실시간 도착{tail} | 최신 확인"
+        d = f"{REGION_SHORT} 시내버스 {fmt(n)}개 노선 첫차·막차·배차·실시간 도착"
+        d += (f"과 터미널 시외·고속버스 요금({fmt(m)}개 노선)을" if m else "을")
+        d += " 한 페이지에 정리. 앱 설치 없이 모바일에서 바로 확인하세요."
+        if "실시간 도착" not in lead:
+            lead += (" 실시간 도착·운행 위치는 원본 사이트의 🚌 버스노선표 탭에서 바로 볼 수 있습니다.")
+    elif slot == "trip":
+        st = _trip_stats(site)
+        if not st["n"]:
+            return title, desc, lead
+        if st["h3"]:
+            t = (f"{REGION_SHORT} 겨울 실내 아이랑 갈만한곳 {fmt(st['n'])}곳 "
+                 f"(차로 2시간 내 {fmt(st['h2'])}곳·실내 {fmt(st['indoor'])}곳) | 최신 확인")
+        else:
+            bits = []
+            if st["indoor"]:
+                bits.append(f"실내 {fmt(st['indoor'])}곳")
+            if st["free"]:
+                bits.append(f"무료 {fmt(st['free'])}곳")
+            t = f"{REGION_SHORT} 겨울 실내 아이랑 갈만한곳 {fmt(st['n'])}곳"
+            t += (" (" + "·".join(bits) + ")") if bits else ""
+            t += " | 최신 확인"
+        dbits = []
+        if st["free"]:
+            dbits.append(f"무료 {fmt(st['free'])}곳")
+        dbits.append(f"1시간 이내 {fmt(st['h1'])}곳")
+        d = (f"{REGION_SHORT} 겨울철 아이랑 가기 좋은 실내 나들이·체험·박물관 {fmt(st['n'])}곳("
+             + "·".join(dbits) + "). 운영시간·휴무일·요금을 한눈에 확인하세요.")
+        lead += (f" 이 중 실내 시설 {fmt(st['indoor'])}곳, 입장료가 무료로 표기된 곳 "
+                 f"{fmt(st['free'])}곳입니다.")
+    elif slot == "kids":
+        items = site.park_all
+        n_kids = _cnt(items, lambda p: p.get("g") == "park_kids")
+        n_play = _cnt(items, lambda p: p.get("g") == "park_play")
+        if not n_kids:
+            return title, desc, lead
+        t = f"{REGION_SHORT} 겨울 실내 키즈카페·실내놀이터 ({fmt(n_kids)}곳) | 주말·무료 확인"
+        d = (f"{REGION_SHORT} 키즈카페·실내놀이터 {fmt(n_kids)}곳과 근린공원·놀이터 {fmt(n_play)}곳, "
+             f"모두 {fmt(len(items))}곳. 겨울철 아이랑 가기 좋은 실내 놀이·휴무일·이용 정보를 "
+             f"확인하세요.")
+    else:
+        return title, desc, lead
+    if page:
+        t = t.replace(" | 최신 확인", f" ({page}쪽) | 최신 확인")
+    return t, d, lead
+
+
+def coupang_line(path: str) -> str:
+    """본문 상단 요약 아래에 넣는 쿠팡 파트너스 1줄 카드(대가성 문구 상시 노출)."""
+    slot = _ctr_slot(path)
+    pick = COUPANG_PICK.get(slot)
+    if not pick:
+        return ""
+    name = esc(pick["n"])
+    won = fmt(pick["p"]) + "원"
+    off = int(pick.get("o") or 0)
+    price_html = (f"<b>{off}%</b>{won}" if off >= 10 else won)
+    aria = f"광고 · {pick['n']} {won} 쿠팡에서 보기"
+    return (
+        f'<section class="cpbox" data-coupang="1"><style>{COUPANG_CSS}</style>\n'
+        f'<a class="cpl" data-slot="{slot}" href="{esc(pick["u"])}" target="_blank" '
+        f'rel="nofollow sponsored noopener" aria-label="{esc(aria)}">\n'
+        f'<span class="cpl-k">{pick["k"]}</span>\n'
+        f'<span class="cpl-n">{name}</span>\n'
+        f'<span class="cpl-p">{price_html}</span>\n'
+        f'<span class="cpl-go">쿠팡에서 보기 →</span>\n'
+        f'</a>\n'
+        f'<p class="cpl-fine">{esc(COUPANG_TAG)}</p>\n'
+        f'<script>{COUPANG_JS}</script>\n'
+        f'</section>\n'
+    )
+
+
+
 _RE_HTTP = re.compile(r"^https?://", re.I)
 
 
@@ -639,6 +868,8 @@ def render_page(site: Site, path: str, title: str, desc: str, h1: str, lead: str
                 main_html: str, ld, nav_items=(), foot_items=(), back: str = "../../") -> str:
     """path: 'guide/hospital/' 처럼 사이트 루트 기준. back: 사이트 루트까지 상대경로."""
     canon = site.base + path
+    deal_line = coupang_line(path)
+    deal_block = deal_line + "\n" if deal_line else ""
     nav = "".join(f'<li><a href="{esc(h)}">{esc(l)}</a></li>' for l, h in nav_items)
     nav_block = f'<nav class="toc"><b>다른 목록 보기</b><ul>{nav}</ul></nav>' if nav else ""
     foot_nav = "".join(f'<li><a href="{esc(h)}">{esc(l)}</a></li>' for l, h in foot_items)
@@ -673,7 +904,7 @@ def render_page(site: Site, path: str, title: str, desc: str, h1: str, lead: str
 <h1>{esc(h1)}</h1>
 <p class="lead">{lead}</p>
 {f'<p class="stamp">{stamp} · 원본 사이트의 자료를 그대로 옮겨 적었습니다.</p>' if stamp else ''}
-{nav_block}
+{deal_block}{nav_block}
 {main_html}
 </div></main>
 <footer><div class="wrap">
@@ -2360,6 +2591,7 @@ def main():
         foot_items.append((f"🏘️ 동·읍·면별 {len(site.dongs)}곳", site.base + "guide/dong/"))
     paths = []
     for path, title, desc, h1, lead, main, ld in built:
+        title, desc, lead = ctr_meta(site, path, title, desc, lead)
         depth = len([x for x in path.split("/") if x])
         back = "../" * depth
         up = "../" * (depth - 1)
