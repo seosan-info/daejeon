@@ -180,6 +180,14 @@ def _bus_counts(site):
     return n, m
 
 
+def josa_eul(word: str) -> str:
+    """받침 유무로 '을'/'를'을 고른다(가이드 나들이 리드 문장용, 2026-12-30)."""
+    s = (word or "").strip()
+    if not s or not ("가" <= s[-1] <= "힣"):
+        return "을"
+    return "을" if (ord(s[-1]) - 0xAC00) % 28 else "를"
+
+
 def ctr_meta(site, path: str, title: str, desc: str, lead: str):
     """guide/bus·kids·trip 의 제목·설명을 실제 수치 기반 고CTR 문구로 바꾼다(그 외 페이지는 그대로)."""
     slot = _ctr_slot(path)
@@ -223,8 +231,13 @@ def ctr_meta(site, path: str, title: str, desc: str, lead: str):
         dbits.append(f"1시간 이내 {fmt(st['h1'])}곳")
         d = (f"{REGION_SHORT} 겨울철 아이랑 가기 좋은 실내 나들이·체험·박물관 {fmt(st['n'])}곳("
              + "·".join(dbits) + "). 운영시간·휴무일·요금을 한눈에 확인하세요.")
-        lead += (f" 이 중 실내 시설 {fmt(st['indoor'])}곳, 입장료가 무료로 표기된 곳 "
-                 f"{fmt(st['free'])}곳입니다.")
+        lead_bits = []
+        if st["indoor"]:
+            lead_bits.append(f"실내 시설 {fmt(st['indoor'])}곳")
+        if st["free"]:
+            lead_bits.append(f"입장료가 무료로 표기된 곳 {fmt(st['free'])}곳")
+        if lead_bits:
+            lead += " 이 중 " + ", ".join(lead_bits) + "입니다."
     elif slot == "kids":
         items = site.park_all
         n_kids = _cnt(items, lambda p: p.get("g") == "park_kids")
@@ -1555,7 +1568,7 @@ def build_trip_page(site: Site, tabs: list):
     desc = (f"{site.label} 아이랑 갈 만한 곳 {fmt(len(items))}곳 — 기준점에서 차로 2시간 안. "
             f"1시간 이내 {fmt(len([k for k in items if k.get('band')=='1h']))}곳, 1~2시간 {fmt(len([k for k in items if k.get('band')=='2h']))}곳을 권역별로 정리했습니다.")
     h1 = f"{site.label}에서 차로 2시간 안 아이 나들이 {fmt(len(items))}곳"
-    lead = f"{site.label}을 기준으로 차로 1시간·2시간 안에 닿는 아이 나들이 장소 {fmt(len(items))}곳입니다. 요금과 운영시간, 실내·야외 여부를 함께 적었습니다."
+    lead = f"{site.label}{josa_eul(site.label)} 기준으로 차로 1시간·2시간 안에 닿는 아이 나들이 장소 {fmt(len(items))}곳입니다. 요금과 운영시간, 실내·야외 여부를 함께 적었습니다."
     body = []
     for band, blabel in BAND_LABEL.items():
         arr = [k for k in items if k.get("band") == band]
