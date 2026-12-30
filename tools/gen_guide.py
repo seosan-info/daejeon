@@ -85,7 +85,7 @@ COUPANG_JS = (
     "var a=document.querySelector('a.cpl[data-slot]');if(!a)return;"
     "var slot=a.getAttribute('data-slot');"
     "var STRONG={bus:/핫팩|보조배터리|여행|캐리어|우산|장갑|목도리|귀마개/,"
-    "kids:/한글|장난감|완구|퍼즐|그림책|키즈|아동/,"
+    "kids:/한글|장난감|완구|퍼즐|그림책|키즈|놀이|실내/,"
     "trip:/방한|부츠|장갑|목도리|패딩|유모차|물병|도시락|핫팩|보조배터리/};"
     "var SOFT={bus:/충전|전기요|가습|난방|생활용품/,"
     "kids:/출산|유아|베이비|어린이|실내|놀이|도서|음반/,"
