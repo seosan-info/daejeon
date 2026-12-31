@@ -203,8 +203,8 @@ def ctr_meta(site, path: str, title: str, desc: str, lead: str):
             tail = f" (노선 {fmt(n)}개" + (f"·시외 {fmt(m)}곳" if m else "") + ")"
         elif m:
             tail = f" (시외 {fmt(m)}곳)"
-        t = f"{REGION_SHORT} 시내버스 시간표·막차·실시간 도착{tail} | 최신 확인"
-        d = f"{REGION_SHORT} 시내버스 {fmt(n)}개 노선 첫차·막차·배차·실시간 도착"
+        t = f"2027년 {REGION_SHORT} 시내버스 시간표·첫차·막차·실시간 도착{tail}"
+        d = f"2027년 {REGION_SHORT} 시내버스 {fmt(n)}개 노선 첫차·막차·배차·실시간 도착"
         d += (f"과 터미널 시외·고속버스 요금({fmt(m)}개 노선)을" if m else "을")
         d += " 한 페이지에 정리. 앱 설치 없이 모바일에서 바로 확인하세요."
         if "실시간 도착" not in lead:
@@ -214,7 +214,7 @@ def ctr_meta(site, path: str, title: str, desc: str, lead: str):
         if not st["n"]:
             return title, desc, lead
         if st["h3"]:
-            t = (f"{REGION_SHORT} 겨울 실내 아이랑 갈만한곳 {fmt(st['n'])}곳 "
+            t = (f"{REGION_SHORT} 2027년 겨울 실내 아이랑 갈만한곳 {fmt(st['n'])}곳 "
                  f"(차로 2시간 내 {fmt(st['h2'])}곳·실내 {fmt(st['indoor'])}곳) | 최신 확인")
         else:
             bits = []
@@ -222,14 +222,14 @@ def ctr_meta(site, path: str, title: str, desc: str, lead: str):
                 bits.append(f"실내 {fmt(st['indoor'])}곳")
             if st["free"]:
                 bits.append(f"무료 {fmt(st['free'])}곳")
-            t = f"{REGION_SHORT} 겨울 실내 아이랑 갈만한곳 {fmt(st['n'])}곳"
+            t = f"{REGION_SHORT} 2027년 겨울 실내 아이랑 갈만한곳 {fmt(st['n'])}곳"
             t += (" (" + "·".join(bits) + ")") if bits else ""
             t += " | 최신 확인"
         dbits = []
         if st["free"]:
             dbits.append(f"무료 {fmt(st['free'])}곳")
         dbits.append(f"1시간 이내 {fmt(st['h1'])}곳")
-        d = (f"{REGION_SHORT} 겨울철 아이랑 가기 좋은 실내 나들이·체험·박물관 {fmt(st['n'])}곳("
+        d = (f"{REGION_SHORT} 2027년 겨울 아이랑 가기 좋은 실내 나들이·체험·박물관 {fmt(st['n'])}곳("
              + "·".join(dbits) + "). 운영시간·휴무일·요금을 한눈에 확인하세요.")
         lead_bits = []
         if st["indoor"]:
@@ -923,6 +923,7 @@ def render_page(site: Site, path: str, title: str, desc: str, h1: str, lead: str
 <footer><div class="wrap">
 {foot_block}
 <p class="fine">{esc(site.label)} 생활정보는 병의원·약국, 마트·편의점, 운동·시설, 놀이터·키즈카페, 아이 나들이, 축제·공연, 할인 이벤트, 버스노선표를 한 장에 모은 동네 생활정보 사이트입니다. 이 페이지는 검색으로 바로 찾아올 수 있도록 같은 자료를 이름·주소·전화와 함께 정리한 것입니다. 영업시간·요금·운행 시각은 바뀔 수 있으니 방문 전에 원본 사이트나 해당 업소에 확인하세요.</p>
+<p class="fine flegal" style="margin-top:6px"><a href="https://today-local.com/about/">사이트 소개</a> · <a href="https://today-local.com/privacy/">개인정보처리방침</a> · <a href="https://today-local.com/terms/">이용약관</a></p>
 </div></footer>
 </body>
 </html>
@@ -2548,6 +2549,74 @@ def build_hub(repo: Path, sites_dir: Path | None = None, dry=False):
 
 
 # ────────────────────────────────────────────────────────── main
+# ── CTR 2차 강화(2027-01-01): 1차에서 빠진 고노출 0클릭 가이드 페이지의 제목·설명 재작성
+#    - 수치는 모두 이 사이트의 실제 수록 자료(site.*)에서 센 값만 쓴다(지어낸 값 0).
+CTR2_SLOTS = ('mart', 'hospital', 'sports', 'deal')   # 이 저장소에서 제목·설명을 다시 쓰는 guide 하위 경로(아래에서 채운다)
+
+
+def ctr2_meta(site, path: str, title: str, desc: str, lead: str):
+    if not CTR2_SLOTS:
+        return title, desc, lead
+    parts = [x for x in (path or "").split("/") if x]
+    if not parts or parts[0] != "guide":
+        return title, desc, lead
+    if len(parts) == 1:
+        key = "home"
+    elif parts[1] == "dong":
+        key = "dong"
+    else:
+        key = parts[1]
+    if key not in CTR2_SLOTS:
+        return title, desc, lead
+    L = site.label
+    m = re.search(r" · \d+/\d+부", title)
+    mark = m.group(0) if m else ""
+    if key == "home":
+        tb = site.tabs
+        title = (f"{L} 생활정보 총정리 — 병의원·약국 {fmt(tb['hospital'])}곳·마트 {fmt(tb['mart'])}곳"
+                 f"·아이 나들이 {fmt(tb['trip'])}곳·축제 {fmt(tb['event'])}건")
+    elif key == "hospital":
+        n = len(site.clinic) + len(site.pharm)
+        title = f"{L} 야간병원·휴일 문 여는 병원·소아과·약국 ({fmt(n)}곳){mark} | 최신 확인"
+    elif key == "mart":
+        n = len(site.mart)
+        big = len([p for p in site.mart if p.get("g") == "mart_big"])
+        cvs = len([p for p in site.mart if p.get("g") == "mart_cvs"])
+        title = f"{L} 대형마트·동네 마트·편의점 휴무일·영업시간 ({fmt(n)}곳){mark} | 최신 확인"
+        desc = (f"{L} 대형마트·슈퍼 {fmt(big)}곳, 편의점 {fmt(cvs)}곳을 포함한 마트·편의점 {fmt(n)}곳의 "
+                f"휴무일·영업시간·전화·주소를 정리했습니다. 동네별 목록으로 가까운 마트를 바로 찾아보세요.")
+    elif key == "sports":
+        n = len(site.sports)
+        gc = {}
+        for p in site.sports:
+            g = str(p.get("g") or "")
+            gc[g] = gc.get(g, 0) + 1
+        bits = []
+        gym = gc.get("fit_gym", 0) + gc.get("fit_gym2", 0)
+        if gym:
+            bits.append(f"헬스·PT {fmt(gym)}곳")
+        if gc.get("fit_yoga"):
+            bits.append(f"요가·필라테스 {fmt(gc['fit_yoga'])}곳")
+        if gc.get("fit_golf"):
+            bits.append(f"골프·스크린골프 {fmt(gc['fit_golf'])}곳")
+        if gc.get("fit_martial"):
+            bits.append(f"태권도·무예 {fmt(gc['fit_martial'])}곳")
+        if gc.get("fit_public"):
+            bits.append(f"공공체육·수영 {fmt(gc['fit_public'])}곳")
+        if gc.get("fit_billiard"):
+            bits.append(f"당구장 {fmt(gc['fit_billiard'])}곳")
+        title = f"{L} 헬스장·PT·요가·필라테스·수영·태권도·공공체육시설 ({fmt(n)}곳){mark} | 최신 확인"
+        desc = f"{L} " + ", ".join(bits) + f" 등 운동·체육 시설 {fmt(n)}곳의 이름·주소·전화·운영시간을 정리했습니다."
+    elif key == "deal":
+        brands = site.brands
+        ev = sum(len([x for x in (b.get("events") or []) if isinstance(x, dict)]) for b in brands)
+        st = sum(len([x for x in (b.get("stores") or []) if isinstance(x, dict)]) for b in brands)
+        dm = deal_month(site) if "deal_month" in globals() else ""
+        title = (f"{L} 동네 할인·이벤트 {fmt(len(brands))}개 브랜드 {fmt(ev)}건"
+                 + (f" ({dm})" if dm else "") + f" | 지점 {fmt(st)}곳")
+    return title, desc, lead
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=None)
@@ -2605,6 +2674,7 @@ def main():
     paths = []
     for path, title, desc, h1, lead, main, ld in built:
         title, desc, lead = ctr_meta(site, path, title, desc, lead)
+        title, desc, lead = ctr2_meta(site, path, title, desc, lead)
         depth = len([x for x in path.split("/") if x])
         back = "../" * depth
         up = "../" * (depth - 1)
