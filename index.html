@@ -1972,8 +1972,8 @@ const DEAL_AREA = '대전';   /* 여러 지점 브랜드의 지도 전체 검색
 const ALL = PLACES.concat(KIDS, PARKS);
 /* 이번 달 — 월 칩·그룹은 이번 달 이후만 세운다(지난 45개월 칩이 늘어서지 않게) */
 const CUR_YM = (() => {
-  const d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const n = new Date(Date.now() + 9 * 3600e3);
+  return n.getUTCFullYear() + '-' + String(n.getUTCMonth() + 1).padStart(2, '0');
 })();
 const MONTHS = (() => {
   const set = new Set((DATA.meta.months || []).filter(m => /^\d{4}-\d{2}$/.test(m) && m >= CUR_YM));
