@@ -835,7 +835,7 @@ footer .fnote{flex:1 1 100%;margin:0;font-size:11.5px;line-height:1.6;color:var(
   .toolbar .wrap{padding-top:10px;padding-bottom:9px}
   .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:9px}
   .tab{justify-content:center;gap:3px;padding:7px 2px;font-size:12px;letter-spacing:-.03em;min-width:0}
-  .tab .ic{display:inline-block;width:14px;height:14px;opacity:.78}
+  .tab .ic{display:none}
   .tab .num{font-size:10.2px;padding:0 4px;min-width:0;background:transparent;color:var(--muted2)}
   .tab[aria-selected="true"] .num{background:transparent;color:rgba(255,255,255,.8)}
   .tab .lg{display:none}
@@ -2043,24 +2043,24 @@ const ICONS = {
 
 /* 1단 탭 */
 const TIERS = [
-  { id:'clinic',  label:'병의원·약국',  sm:'병의원·약국',   icon:'medical', cat:'clinic', cats:['clinic','pharm'],
+  { id:'clinic',  label:'🏥 병의원·약국',  sm:'🏥 병의원·약국',   icon:'medical', cat:'clinic', cats:['clinic','pharm'],
     subs:[['night','🌙 야간진료'],['holiday','🗓 일·공휴일 진료'],['소아청소년과','소아청소년과'],['내과·가정의학과','내과·가정의학과'],['이비인후과','이비인후과'],
           ['정형외과·외과','정형외과·외과'],['산부인과','산부인과'],['피부과·비뇨기과·신경과','피부과·비뇨기과·신경과'],
           ['일반의원','일반의원'],['치과','치과'],['한의원·한방','한의원·한방'],['안과·기타 전문과','안과·기타'],['종합병원·응급','종합병원·응급'],['병원·요양병원','병원·요양병원'],['약국','약국']] },
-  { id:'mart',    label:'마트·편의',    sm:'마트·편의',   icon:'mart', cat:'mart',
+  { id:'mart',    label:'🛒 마트·편의',    sm:'🛒 마트·편의',   icon:'mart', cat:'mart',
     subs:[['대형마트·슈퍼','대형마트·슈퍼'],['동네마트·식자재','동네마트·식자재'],['전통시장','전통시장'],['편의점','편의점'],['생활·편의','생활·편의']] },
-  { id:'waste',   label:'쓰레기·폐기물', sm:'쓰레기·폐기물', icon:'waste', cat:'waste', subs:[] },
-  { id:'park',    label:'놀이터·키즈',  sm:'놀이터·키즈', icon:'park', cat:'park',
+  { id:'waste',   label:'🗑️ 쓰레기·폐기물', sm:'🗑️ 쓰레기·폐기물', icon:'waste', cat:'waste', subs:[] },
+  { id:'park',    label:'🛝 놀이터·키즈',  sm:'🛝 놀이터·키즈', icon:'park', cat:'park',
     subs:[['근린공원·놀이터','근린공원·놀이터'],['키즈카페','키즈카페']] },
-  { id:'kids',    label:'나들이',       sm:'나들이', icon:'kids', cat:'kids',
+  { id:'kids',    label:'🚗 나들이',       sm:'🚗 나들이', icon:'kids', cat:'kids',
     subs:[['1h','1시간 내'],['2h','1~2시간 내'],['indoor','복합몰·실내']] },
-  { id:'events',  label:'축제·공연',    sm:'축제·공연',   icon:'ev', cat:'events', subs:[] },
-  { id:'deal',    label:'내주변할인',   sm:'내주변할인',  icon:'gift', cat:'deal',
+  { id:'events',  label:'🎉 축제·공연',    sm:'🎉 축제·공연',   icon:'ev', cat:'events', subs:[] },
+  { id:'deal',    label:'🎁 내주변할인',   sm:'🎁 내주변할인',  icon:'gift', cat:'deal',
     subs:[['live','🔥 이벤트 중'],['beauty','뷰티·생활'],
           ['cafe','카페·빵·간식'],['chicken','버거·치킨·피자'],['mart','마트']] },
-  { id:'bus',     label:'버스노선표',   sm:'버스노선표',   icon:'bus',
+  { id:'bus',     label:'🚌 버스노선표',   sm:'🚌 버스노선표',   icon:'bus',
     subs:[['city','시내버스'],['inter','시외·고속·공항']] },
-  { id:'hotdeal', label:'무료퀴즈', sm:'무료퀴즈',  icon:'fire', hot:true, subs:[] }
+  { id:'hotdeal', label:'🎁 무료퀴즈', sm:'🎁 무료퀴즈',  icon:'fire', hot:true, subs:[] }
 ];
 /* ⭐ 즐겨찾기는 3×3 9번째 칸에서 검색창 옆 작은 별 버튼으로 이동(2026-12-09 파일럿).
    탭 목록에는 없지만 state.tier='fav' 화면은 그대로 쓴다. */
@@ -7127,5 +7127,44 @@ main{padding-top:9px;padding-bottom:30px}
 .wst-src .wst-sports{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:7px 11px;border-radius:10px;background:#fff;border:1px solid var(--line);color:var(--ink2);text-decoration:none;font-weight:750;font-size:12.2px}
 @media(prefers-reduced-motion:reduce){.wst-link:active{transform:none}}
 </style>
+<script id="upd-date-js">
+/* 2027-01-02: 하드코딩된 '최종 업데이트 2026. 12. XX' → data/meta.json(없으면 DATA.meta.updated) 실제 갱신일 표시 */
+(function(){
+  var done = '';
+  var RE = /최종\s*업데이트\s*\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?/g;
+  function fmt(u){
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(u || '').trim());
+    if (!m) return '';
+    return m[1] + '. ' + ('0' + m[2]).slice(-2) + '. ' + ('0' + m[3]).slice(-2);
+  }
+  function apply(u){
+    var s = fmt(u); if (!s || s === done) return false;
+    var els = document.querySelectorAll('.hupd, .upd, .fupd, footer .fl');
+    var hit = false;
+    for (var i = 0; i < els.length; i++){
+      var w = document.createTreeWalker(els[i], NodeFilter.SHOW_TEXT, null, false), n;
+      while ((n = w.nextNode())){
+        var t = n.nodeValue;
+        if (t.indexOf('최종 업데이트') < 0) continue;
+        var nt = t.replace(RE, function(mm){ return '최종 업데이트 ' + s + (/\.$/.test(mm) ? '.' : ''); });
+        if (nt !== t){ n.nodeValue = nt; hit = true; }
+      }
+    }
+    if (hit) done = s;
+    return hit;
+  }
+  function fromData(){
+    try {
+      if (typeof DATA !== 'undefined' && DATA && DATA.meta && DATA.meta.updated) return apply(DATA.meta.updated);
+    } catch(e){}
+    return false;
+  }
+  if (fromData()) return;
+  try{ fetch('data/meta.json', {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j) apply((j.meta && j.meta.updated) || j.updated); }).catch(function(){}); }catch(e){}
+  var n = 0;
+  var t = setInterval(function(){ n++; if (fromData() || n > 40) clearInterval(t); }, 250);
+  window.addEventListener('load', function(){ fromData(); });
+})();
+</script>
 </body>
 </html>
